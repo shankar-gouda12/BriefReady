@@ -1,6 +1,15 @@
 # BriefReady
 
+[Open the live demo](https://briefready-one-gamma.vercel.app/) · CodeOfDuty Round 2
+
 A project review workspace for freelancers and small teams. Start with a pasted request, up to three supporting files, or one of the four sample cases. Select a finding to locate its exact source, review the suggested questions and edit the draft before sending it. The app never sends messages to the client.
+
+## Try the bakery example
+
+1. Choose **Try a sample** and select **Bakery website**.
+2. Click **Analyze request**. Select **ASAP** to see why the launch date still needs an answer.
+3. Open **Edit brief**. The menu and contact form appear in the checklist. Online payments stay under exclusions because the client explicitly ruled them out.
+4. Edit a field and copy the draft or download it as a text file. The app labels your changes so they remain distinct from the original request.
 
 ## Run locally
 
