@@ -200,7 +200,7 @@ describe("AI boundary with simulated provider", () => {
         );
         try {
           const r = await send();
-          expect(r.status).toBe(bad ? 502 : 200);
+          expect(r.status).toBe(bad ? 422 : 200);
           if (!bad) expect((await r.json())[0].status).toBe("Confirmed");
         } finally {
           vi.unstubAllGlobals();

@@ -333,6 +333,8 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
           body: JSON.stringify(docs),
           signal: AbortSignal.timeout(42000),
         });
+        if (r.status === 422)
+          reason = "A Gemini quote could not be verified against your request.";
         if (r.status === 429)
           reason = "The review limit was reached. Try again later.";
         if (r.status === 503)
