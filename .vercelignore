@@ -1,0 +1,10 @@
+dist
+test-results
+playwright-report
+*.tsbuildinfo
+.env*
+.git
+.next
+node_modules
+public/pdf.worker.min.mjs
+

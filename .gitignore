@@ -9,3 +9,5 @@ playwright-report/
 .vercel/
 public/pdf.worker.min.mjs
 *.log
+
+dist/

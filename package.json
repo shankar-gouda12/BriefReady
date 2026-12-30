@@ -8,7 +8,8 @@
     "start": "next start",
     "test": "vitest run tests/engine.test.ts",
     "e2e": "playwright test tests/browser.spec.ts",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "offline": "node offline.mjs"
   },
   "keywords": [],
   "author": "",
@@ -28,7 +29,9 @@
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
     "docx": "^9.22.0",
+    "esbuild": "^0.28.2",
     "pdf-lib": "^1.17.1",
+    "prettier": "^3.10.3",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
