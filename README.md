@@ -8,7 +8,7 @@ A project review workspace for freelancers and small teams. Start with a pasted 
 
 1. Choose **Try a sample** and select **Bakery website**.
 2. Click **Analyze request**. Select **ASAP** to see why the launch date still needs an answer.
-3. Open **Edit brief**. The menu and contact form appear in the checklist. Online payments stay under exclusions because the client explicitly ruled them out.
+3. Choose **Edit brief** to jump below the Confirmed, Unclear and Missing table. You can also expand any finding and choose **Edit in brief** to focus its field. The menu and contact form appear in the checklist. Online payments stay under exclusions because the client explicitly ruled them out.
 4. Edit a field and copy the draft or download it as a text file. The app labels your changes so they remain distinct from the original request.
 
 ## Run locally
@@ -50,7 +50,7 @@ The user enables Gemini under Settings for a single analysis. The server request
 
 ## How it works
 
-- app/workspace.tsx manages input, attachments, filters, linked evidence, edits, manual tasks and exports. State is ephemeral. Reloading loses edits.
+- app/workspace.tsx manages input, attachments, a searchable three-column review, linked evidence, the inline editor, manual tasks and exports. The columns stack on narrow screens. State is ephemeral. Reloading loses edits.
 - lib/files.ts parses text PDFs page by page with PDF.js, DOCX with Mammoth and plain TXT in the browser. The PDF worker is copied from the installed version by next.config.mjs. Limits are three files, 10 MB each, 50 pages per PDF and 40,000 characters combined. Scanned pages are skipped and legacy .doc files need conversion. Check extracted text before review. Protected, malformed or complex documents may fail.
 - lib/engine.ts classifies English text using patterns, checks exclusions and competing dates and generates questions for gaps. It stores exact substrings and character positions. The checklist starts from confirmed positive work only. Exclusions and missing decisions stay separate.
 - app/api/review/route.ts validates structured AI responses using Zod and verifies quotes against indexed sources. A matching quote cannot guarantee the interpretation. Reviews can miss details or misread conditions, alternative wording, duplicate quotes or unsupported project types. Human review remains essential.

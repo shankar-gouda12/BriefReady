@@ -32,7 +32,7 @@ test.beforeEach(async ({ page }) => {
         pathToFileURL(resolve("dist/BriefReady.html")).href,
     );
   await expect(
-    page.getByRole("heading", { name: "Review a project request" }),
+    page.getByRole("heading", { name: "Project brief analyzer" }),
   ).toBeVisible();
 });
 test("sample, filter, evidence, edit, checklist, export and reset", async ({
@@ -44,7 +44,8 @@ test("sample, filter, evidence, edit, checklist, export and reset", async ({
   await p.getByText("Try a sample").click();
   await p.getByText("Bakery website", { exact: true }).click();
   await p.getByText("Analyze request").click();
-  await p.getByText("Unclear 2").click();
+  await expect(p.getByRole("columnheader")).toHaveCount(3);
+  await expect(p.getByRole("columnheader").nth(1)).toContainText("Unclear");
   await p.getByText("ASAP", { exact: true }).click();
   await expect(p.locator("mark")).toContainText("ASAP");
   await shot("review");
@@ -93,7 +94,7 @@ test("PDF, TXT, DOCX attachment-only request and page-level citations", async ({
   ]);
   await expect(p.locator(".file")).toHaveCount(3, { timeout: 10000 });
   await p.getByText("Analyze request").click();
-  await p.getByText("menu", { exact: true }).click();
+  await p.locator(".results").getByText("menu", { exact: true }).click();
   await expect(p.locator("mark")).toContainText("menu");
   await expect(p.locator("select option:checked")).toContainText("p. 2");
   await expect(p.locator(".results")).toContainText("notes.docx");
@@ -146,4 +147,42 @@ test("mobile, input errors and unsupported attachments", async ({
   expect(await p.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(
     375,
   );
+});
+
+test("analysis stays above the editor and retains the original evidence", async ({
+  page: p,
+}) => {
+  await p.getByText("Try a sample").click();
+  await p.getByText("Bakery website", { exact: true }).click();
+  await p.getByText("Analyze request").click();
+  const table = p.getByRole("table", { name: "Request analysis" });
+  await expect(table.getByRole("columnheader")).toHaveText([
+    /Confirmed/,
+    /Unclear/,
+    /Missing/,
+  ]);
+  await expect(table.getByRole("cell").nth(0)).toContainText(
+    /Excluded.*online payments/,
+  );
+  await expect(table.getByRole("cell").nth(1)).toContainText("ASAP");
+  await expect(table.getByRole("cell").nth(2)).toContainText("Pages");
+  const bounds = await table.boundingBox();
+  const draft = await p.locator("#draft").boundingBox();
+  expect(draft!.y).toBeGreaterThanOrEqual(bounds!.y + bounds!.height);
+  const search = p.getByRole("searchbox");
+  await search.fill("ASAP");
+  await expect(table.locator(".finding")).toHaveCount(1);
+  await table.locator(".finding").click();
+  await table.getByText("Edit in brief").click();
+  await expect(p.locator("#Deadline")).toBeFocused();
+  await p.locator("#Deadline").fill("Review on Friday");
+  await expect(p.getByText("Edited by you", { exact: true })).toBeVisible();
+  await expect(table).toContainText("ASAP");
+  await search.clear();
+  await p.getByText("Reset edits", { exact: true }).click();
+  await p
+    .getByRole("dialog")
+    .getByRole("button", { name: "Reset edits" })
+    .click();
+  await expect(p.locator("#Deadline")).toHaveValue(/To be confirmed/);
 });

@@ -1,41 +1,36 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import {
-  FileCheck2,
   Plus,
-  ClipboardList,
-  Files,
-  Settings2,
   ShieldCheck,
   FileText,
   ChevronRight,
-  MessageSquareText,
   CircleCheck,
   CircleHelp,
   CircleAlert,
   ArrowRight,
-  ArrowLeft,
-  UploadCloud,
+  ArrowDown,
   Paperclip,
   Copy,
   Download,
   RotateCcw,
-  Check,
   PenLine,
-  LockKeyhole,
-  FlaskConical,
   X,
   LoaderCircle,
-  Menu,
-  FileSearch,
   Info,
-  FilePenLine,
   Sparkles,
-  ListChecks,
-  MessagesSquare,
   CheckCheck,
   ChevronDown,
+  Settings,
+  Dices,
+  TextAlignStart,
+  ChartColumn,
+  FilePenLine,
+  ListChecks,
+  MessagesSquare,
+  Search,
 } from "lucide-react";
+import { Aurora, Brand } from "./art";
 import {
   review,
   questionsFor,
@@ -47,7 +42,6 @@ import {
 } from "../lib/engine";
 import { extract, type Attachment } from "../lib/files";
 
-const modes = ["New review", "Project review", "Editable brief"];
 const statuses = ["Confirmed", "Unclear", "Missing"] as const;
 const statusIcons = [CircleCheck, CircleHelp, CircleAlert];
 function Status({ status }: { status: Item["status"] }) {
@@ -57,70 +51,6 @@ function Status({ status }: { status: Item["status"] }) {
       <Icon size={15} />
       {status}
     </span>
-  );
-}
-function Guide() {
-  return (
-    <aside className="card guide">
-      <div className="art" aria-hidden="true">
-        <div className="halo" />
-        <div className="paper back" />
-        <div className="paper front">
-          <i />
-          <i />
-          <i />
-          <i />
-          <i />
-        </div>
-        <div className="bubble question">
-          <CircleHelp />
-        </div>
-        <div className="bubble tick">
-          <Check strokeWidth={3} />
-        </div>
-      </div>
-      <h2>What you’ll get</h2>
-      <p>
-        A review that separates what’s clear from what still needs an answer.
-      </p>
-      {statuses.map((s, i) => {
-        const Icon = statusIcons[i];
-        return (
-          <div className="key" key={s}>
-            <span className={"square " + s}>
-              <Icon />
-            </span>
-            <div>
-              <strong>{s}</strong>
-              <p>
-                {
-                  [
-                    "Requirements backed by the client’s exact words.",
-                    "Vague wording or conflicting instructions.",
-                    "Important decisions left out of the request.",
-                  ][i]
-                }
-              </p>
-            </div>
-          </div>
-        );
-      })}
-      <div className="outputs">
-        <h4>Included in your review</h4>
-        <div>
-          <FilePenLine />
-          Editable project brief
-        </div>
-        <div>
-          <ListChecks />
-          Deliverables checklist
-        </div>
-        <div>
-          <MessagesSquare />
-          Prioritized client questions
-        </div>
-      </div>
-    </aside>
   );
 }
 function Dialog({
@@ -159,8 +89,7 @@ function Dialog({
 }
 export default function Workspace({ hasAI }: { hasAI: boolean }) {
   const [stage, setStage] = useState(0),
-    [modal, setModal] = useState(""),
-    [menu, setMenu] = useState(false);
+    [modal, setModal] = useState("");
   const [text, setText] = useState(""),
     [attachments, setAttachments] = useState<Attachment[]>([]);
   const [busy, setBusy] = useState(""),
@@ -170,12 +99,11 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     [usedGemini, setUsedGemini] = useState(false),
     [notice, setNotice] = useState("");
   const engine = usedGemini ? "Gemini + evidence checks" : "Local rules";
-  const showGemini = stage === 0 ? ai : usedGemini;
   const [items, setItems] = useState<Item[]>([]),
     [sources, setSources] = useState<Source[]>([]),
     [source, setSource] = useState(0);
   const [selected, setSelected] = useState(-1),
-    [filter, setFilter] = useState("All"),
+    [filter, setFilter] = useState(""),
     [toast, setToast] = useState("");
   const [fields, setFields] = useState<Record<string, string>>({}),
     [tasks, setTasks] = useState<string[]>([]),
@@ -208,7 +136,6 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     qs !== questionsFor(items).slice(0, 5).join("\n");
   function go(s: number) {
     setStage(s);
-    setMenu(false);
     setError("");
     window.scrollTo(0, 0);
   }
@@ -218,14 +145,19 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     timer.current = setTimeout(() => setToast(""), 2800);
   }
   useEffect(() => {
-    if (selected >= 0 && stage === 1)
-      highlight.current?.scrollIntoView({
-        block: "nearest",
-        behavior: "smooth",
-      });
+    const mark = highlight.current;
+    const box = mark?.parentElement;
+    if (stage === 1 && mark && box) {
+      // Keep the current finding in view when the source is far above it.
+      box.scrollTop +=
+        mark.getBoundingClientRect().top - box.getBoundingClientRect().top - 24;
+    }
   }, [selected, source, stage]);
   function reset() {
     setItems([]);
+    setSelected(-1);
+    setFilter("");
+    setUsedGemini(false);
     setAttachments([]);
     setSources([]);
     setFields({});
@@ -365,7 +297,7 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     setSources(docs);
     setSource(0);
     setSelected(-1);
-    setFilter("All");
+    setFilter("");
     fill(rows);
     go(1);
     setBusy("");
@@ -386,7 +318,7 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     .join("\n");
   const taskEdited = JSON.stringify(tasks) !== JSON.stringify(originalTasks);
   const output = [
-    "PROJECT BRIEF · Draft for review",
+    "PROJECT BRIEF — Draft for review",
     ...Object.entries(fields).map(
       ([g, v]) =>
         g +
@@ -412,285 +344,218 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
   }
   const open = (m: string) => {
-    setMenu(false);
     setModal(m);
   };
+  const queries = questionsFor(items);
   const questions = (
     <section className="card panel">
       <div className="row wrap">
-        <h2>Client questions</h2>
+        <h2>
+          <MessagesSquare />
+          Client questions
+        </h2>
         <button
           className="link"
           disabled={!numbered}
           onClick={() => copy(numbered)}
         >
-          <Copy />
-          Copy questions
+          <Copy /> Copy questions
         </button>
       </div>
-      {stage === 1 ? (
-        <>
-          {numbered ? (
-            <ol>
-              {qs
-                .split("\n")
-                .filter(Boolean)
-                .map((q, i) => (
-                  <li key={i}>{q}</li>
-                ))}
-            </ol>
-          ) : (
-            <p>No questions listed.</p>
-          )}
-          {questionsFor(items).length > 5 &&
-            !showAll &&
-            qs === questionsFor(items).slice(0, 5).join("\n") && (
-              <button
-                className="link"
-                onClick={() => {
-                  setQs(questionsFor(items).join("\n"));
-                  setShowAll(true);
-                }}
-              >
-                View all questions <ChevronDown />
-              </button>
-            )}
-        </>
-      ) : (
-        <>
-          <p>Edit one question per line.</p>
-          <textarea
-            aria-label="Client questions"
-            value={qs}
-            rows={8}
-            onChange={(e) => setQs(e.target.value)}
-          />
-        </>
-      )}
+      <p>Questions are ordered by priority. Edit one per line.</p>
+      <textarea
+        aria-label="Client questions"
+        value={qs}
+        rows={9}
+        onChange={(e) => setQs(e.target.value)}
+      />
+      {queries.length > 5 &&
+        !showAll &&
+        qs === queries.slice(0, 5).join("\n") && (
+          <button
+            className="link"
+            onClick={() => {
+              setQs(queries.join("\n"));
+              setShowAll(true);
+            }}
+          >
+            View all questions <ChevronDown />
+          </button>
+        )}
     </section>
   );
-  const label =
-    stage === 0
-      ? "Review a project request"
-      : stage === 1
-        ? "Project review"
-        : "Editable project brief";
+  const columns = statuses.map((status) =>
+    items
+      .map((r, i) => ({ r, i }))
+      .filter(
+        ({ r }) =>
+          r.status === status &&
+          [r.group, r.value, r.quote, r.question, sources[r.source]?.name]
+            .join(" ")
+            .toLowerCase()
+            .includes(filter.trim().toLowerCase()),
+      ),
+  );
+  const descriptions = [
+    "Requirements backed by the client’s exact words.",
+    "Vague or conflicting details that need clarification.",
+    "Key decisions the client hasn’t addressed yet.",
+  ];
+  function jump(id: string) {
+    const target = document.getElementById(id);
+    target?.focus({ preventScroll: true });
+    target?.scrollIntoView({
+      block: "start",
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        ? "auto"
+        : "smooth",
+    });
+  }
   return (
-    <div className="shell">
-      {menu && <div className="shade" onClick={() => setMenu(false)} />}
-      <aside className={"sidebar " + (menu ? "open" : "")}>
-        <div className="brand">
-          <span className="brandicon">
-            <FileCheck2 />
-          </span>
-          BriefReady
-          <button
-            aria-label="Close navigation"
-            className="mobile icon"
-            onClick={() => setMenu(false)}
-          >
-            <X />
-          </button>
-        </div>
+    <div className={stage ? "shell reviewed" : "shell"}>
+      <div className="topbar">
         <nav>
-          <button
-            className="primary new"
-            disabled={!!busy}
-            onClick={() =>
-              text || attachments.length || stage
-                ? open("Start a new review?")
-                : area.current?.focus()
-            }
-          >
-            <Plus />
-            New review
-          </button>
-          <h4>Workspace</h4>
-          {[FileText, FileSearch, ClipboardList].map((Icon, i) => (
-            <button
-              key={i}
-              className={"nav " + (stage === i ? "active" : "")}
-              disabled={!!busy || (i > 0 && (!items.length || stale))}
-              onClick={() => go(i)}
-            >
-              <Icon />
-              {i ? modes[i] : "Client request"}
-              {i > 0 && !items.length && <LockKeyhole className="mini" />}
-            </button>
-          ))}
-          <div className="rule" />
-          <button
-            className="nav"
-            disabled={!!busy}
-            onClick={() => open("Sample requests")}
-          >
-            <Files />
-            Sample requests
-          </button>
-          <button
-            className="nav"
-            disabled={!!busy}
-            onClick={() => open("Review settings")}
-          >
-            <Settings2 />
-            Settings
-          </button>
-        </nav>
-        <div className="foot">
-          <button className="nav" onClick={() => open("How it works")}>
-            <CircleHelp />
-            Help &amp; guide
-          </button>
-          <div className="rule" />
-          <button className="privacy" onClick={() => open("Review settings")}>
-            <ShieldCheck />
-            <span>
-              <strong>{showGemini ? "Gemini review" : "Local review"}</strong>
-              <small>
-                {stage === 0
-                  ? ai
-                    ? "Sends text to Gemini"
-                    : hasAI
-                      ? "Gemini available"
-                      : "Processed in your browser"
-                  : usedGemini
-                    ? "Text shared with Gemini"
-                    : notice
-                      ? "Gemini fallback"
-                      : "Processed in your browser"}
-              </small>
-            </span>
-          </button>
-        </div>
-      </aside>
-      <main>
-        <div className="mobile mobiletop">
-          <button
-            aria-label="Open navigation"
-            className="icon"
-            onClick={() => setMenu(true)}
-          >
-            <Menu />
-          </button>
           <div className="brand">
-            <FileCheck2 />
+            <Brand />
             BriefReady
           </div>
-          <button
-            className="icon"
-            aria-label="Settings"
-            onClick={() => open("Review settings")}
-          >
-            <Settings2 />
-          </button>
-        </div>
+          <div className="tools">
+            <button
+              className="help"
+              aria-label="How it works"
+              onClick={() => open("How it works")}
+            >
+              <CircleHelp />
+              <span>How it works</span>
+            </button>
+            <button
+              className="icon"
+              aria-label="Settings"
+              title="Review settings"
+              onClick={() => open("Review settings")}
+            >
+              <Settings />
+            </button>
+            <span className="divider" />
+            <button
+              className="outline new"
+              disabled={!!busy}
+              onClick={() =>
+                text || attachments.length || stage
+                  ? open("Start a new review?")
+                  : area.current?.focus()
+              }
+            >
+              <Plus />
+              New review
+            </button>
+          </div>
+        </nav>
+      </div>
+      <main>
+        <Aurora />
         <div className="content">
-          <header>
-            <div>
-              <h1>{label}</h1>
-              <p>
-                {stage === 0
-                  ? "Paste a client message or upload documents to create a clear, editable brief."
-                  : stage === 1
-                    ? engine +
-                      " · Select a requirement to see the original wording."
-                    : "Draft for review · Changes are labeled as edits."}
-              </p>
-            </div>
-            {stage === 0 ? (
-              <button
-                className="outline"
-                disabled={!!busy}
-                onClick={() => open("Sample requests")}
+          {!stage ? (
+            <>
+              <header className="intro">
+                <h1>
+                  Project brief <span>analyzer</span>
+                </h1>
+                <p>
+                  Turn client requests into clear requirements and an editable
+                  project brief.
+                </p>
+              </header>
+              <section
+                className={"card form" + (drag ? " drag" : "")}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  if (!busy) setDrag(true);
+                }}
+                onDragLeave={(e) => {
+                  if (!e.currentTarget.contains(e.relatedTarget as Node))
+                    setDrag(false);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setDrag(false);
+                  load(Array.from(e.dataTransfer.files));
+                }}
               >
-                <FlaskConical />
-                Try a sample
-              </button>
-            ) : stage === 1 ? (
-              <button className="primary" onClick={() => go(2)}>
-                <PenLine />
-                Edit brief
-                <ArrowRight />
-              </button>
-            ) : (
-              <button className="primary" onClick={() => copy(output)}>
-                <Copy />
-                Copy brief
-              </button>
-            )}
-          </header>
-          {stage === 0 ? (
-            <div className="grid intake">
-              <section className="card form">
-                <div className="row">
+                <div className="row formtitle">
                   <label className="heading" htmlFor="request">
-                    <MessageSquareText />
+                    <TextAlignStart />
                     Client request
                   </label>
-                  {text && (
+                  <div className="inline">
+                    {text && (
+                      <button
+                        className="clear"
+                        disabled={!!busy}
+                        onClick={() => {
+                          setText("");
+                          setError("");
+                        }}
+                      >
+                        Clear
+                      </button>
+                    )}
                     <button
-                      className="link subdued"
+                      className="sampleLink"
                       disabled={!!busy}
-                      onClick={() => setText("")}
+                      onClick={() => open("Sample requests")}
                     >
-                      Clear
+                      <Dices />
+                      Try a sample
                     </button>
-                  )}
+                  </div>
                 </div>
-                <div className="textwrap">
+                <div className="compose">
                   <textarea
                     id="request"
                     ref={area}
                     disabled={!!busy}
                     maxLength={40000}
-                    placeholder={
-                      "Paste your client’s message here…\n\n“We need a modern bakery website with a menu and a contact form. Launch ASAP.”"
-                    }
+                    placeholder="Paste your client’s message, email, or project description here…"
                     value={text}
                     onChange={(e) => {
                       setText(e.target.value);
                       setError("");
                     }}
                   />
-                  <small>{size.toLocaleString("en-US")} / 40,000</small>
+                  <div className="row filetools">
+                    <div className="inline">
+                      <input
+                        hidden
+                        type="file"
+                        multiple
+                        ref={file}
+                        accept=".pdf,.docx,.txt"
+                        onChange={(e) => {
+                          load(Array.from(e.target.files || []));
+                          e.target.value = "";
+                        }}
+                      />
+
+                      <button
+                        className="outline attach"
+                        title="Select or drop up to 3 files, 10 MB each"
+                        onClick={() => file.current?.click()}
+                        disabled={!!busy}
+                      >
+                        <Paperclip />
+                        Attach files
+                      </button>
+                      <small>PDF, DOCX, TXT</small>
+                    </div>
+                    <small>{size.toLocaleString("en-US")} / 40,000</small>
+                  </div>
                 </div>
-                <div className="heading attach">
-                  <Paperclip />
-                  Supporting documents <small>Optional</small>
-                </div>
-                <input
-                  hidden
-                  type="file"
-                  multiple
-                  ref={file}
-                  accept=".pdf,.docx,.txt"
-                  onChange={(e) => {
-                    load(Array.from(e.target.files || []));
-                    e.target.value = "";
-                  }}
-                />
-                <button
-                  disabled={!!busy}
-                  className={"drop " + (drag ? "drag" : "")}
-                  onDrop={(e) => {
-                    e.preventDefault();
-                    load(Array.from(e.dataTransfer.files));
-                  }}
-                  onDragOver={(e) => {
-                    e.preventDefault();
-                    setDrag(true);
-                  }}
-                  onDragLeave={() => setDrag(false)}
-                  onClick={() => file.current?.click()}
-                >
-                  <span className="cloud">
-                    <UploadCloud />
-                  </span>
-                  <span>
-                    Drop files here or <b>browse files</b>
-                  </span>
-                  <small>PDF, DOCX or TXT · Up to 3 files, 10 MB each</small>
-                </button>
+                {drag && (
+                  <div className="drop">
+                    <Paperclip /> Drop up to 3 files here
+                  </div>
+                )}
                 {attachments.map((a, i) => (
                   <div className="file" key={a.name}>
                     <button
@@ -732,275 +597,398 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
                     text. Only share authorized content.
                   </div>
                 )}
-                <div className="actions">
-                  <button
-                    className="link subdued"
-                    disabled={!!busy}
-                    onClick={() => open("Review settings")}
-                  >
-                    {ai ? <Sparkles /> : <ShieldCheck />}
-                    {ai ? "Gemini review" : "Local review"}
-                    <ChevronDown />
-                  </button>
-                  <button
-                    className="primary analyze"
-                    onClick={analyze}
-                    disabled={!!busy}
-                  >
-                    {busy ? (
-                      <>
-                        <LoaderCircle className="spin" />
-                        {busy}
-                      </>
-                    ) : (
-                      <>
-                        Analyze request
-                        <ArrowRight />
-                      </>
-                    )}
-                  </button>
-                </div>
-              </section>
-              <Guide />
-            </div>
-          ) : (
-            <>
-              <div className="row wrap subhead">
-                <button className="link subdued" onClick={() => go(stage - 1)}>
-                  <ArrowLeft />
-                  {stage === 1 ? "Edit request" : "Back to review"}
-                </button>
-                {stage === 2 ? (
-                  <div className="inline">
+
+                <div className="actionwrap">
+                  <div className="actions">
                     <button
                       className="link subdued"
-                      onClick={() => open("Reset edits?")}
+                      disabled={!!busy}
+                      onClick={() => open("Review settings")}
                     >
-                      <RotateCcw />
-                      Reset edits
+                      {ai ? <Sparkles /> : <ShieldCheck />}
+                      {ai ? "Gemini review" : "Local review"}
+                      <ChevronDown />
                     </button>
-                    <button className="outline" onClick={download}>
-                      <Download />
-                      Download .txt
-                    </button>
-                  </div>
-                ) : (
-                  <small>
-                    {items.length} findings across {sources.length} source
-                    {sources.length === 1 ? "" : "s"}
-                  </small>
-                )}
-              </div>
-              {notice && <div className="warning">{notice}</div>}
-              {stage === 1 ? (
-                <div className="grid review">
-                  <section className="card panel source">
-                    <h2>Source material</h2>
-                    <select
-                      aria-label="Source material"
-                      value={source}
-                      onChange={(e) => {
-                        setSource(+e.target.value);
-                        setSelected(-1);
-                      }}
+                    <button
+                      className="primary analyze"
+                      onClick={analyze}
+                      disabled={!!busy}
                     >
-                      {sources.map((s, i) => (
-                        <option key={i} value={i}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                    <div className="excerpt">
-                      {current?.source === source ? (
+                      {busy ? (
                         <>
-                          {src.text.slice(0, current.start)}
-                          <mark ref={highlight}>{current.quote}</mark>
-                          {src.text.slice(current.start + current.quote.length)}
+                          <LoaderCircle className="spin" />
+                          {busy}
                         </>
                       ) : (
-                        src.text
+                        <>
+                          <Sparkles /> Analyze request
+                          <ArrowRight />
+                        </>
                       )}
-                    </div>
-                    <p className="note">
-                      <Info />
-                      Local rules and AI can miss details. Check the source
-                      before sharing.
-                    </p>
-                  </section>
-                  <div className="column">
-                    <section className="card panel">
-                      <h2>Requirements &amp; evidence</h2>
-                      <div className="filters">
-                        {["All", ...statuses].map((s) => (
-                          <button
-                            key={s}
-                            className={filter === s ? "chosen" : ""}
-                            onClick={() => setFilter(s)}
-                          >
-                            {s}{" "}
-                            {
-                              items.filter((r) => s === "All" || r.status === s)
-                                .length
-                            }
-                          </button>
-                        ))}
-                      </div>
-                      <div className="results">
-                        {items.map((r, i) =>
-                          filter !== "All" && filter !== r.status ? null : (
-                            <button
-                              key={i}
-                              className={
-                                "finding " + (selected === i ? "selected" : "")
-                              }
-                              onClick={() => {
-                                setSelected(i);
-                                if (r.source >= 0) setSource(r.source);
-                              }}
-                            >
-                              <div className="row wrap">
-                                <strong>{r.value}</strong>
-                                <Status status={r.status} />
-                              </div>
-                              {r.quote && <q>{r.quote}</q>}
-                              <small>
-                                {r.group} ·{" "}
-                                {r.source >= 0
-                                  ? sources[r.source].name
-                                  : r.reason}
-                                {r.reason.startsWith("Conflict")
-                                  ? " · " + r.reason
-                                  : ""}
-                              </small>
-                              {selected === i && r.question && (
-                                <p>{r.question}</p>
-                              )}
-                            </button>
-                          ),
-                        )}
-                        {!items.some(
-                          (r) => filter === "All" || r.status === filter,
-                        ) && <p>No matching findings.</p>}
-                      </div>
-                    </section>
-                    {questions}
+                    </button>
                   </div>
                 </div>
-              ) : (
-                <div className="grid editor">
-                  <section className="card panel">
-                    <h2>Project details</h2>
-                    {Object.entries(fields).map(([g, v]) => (
-                      <div className="field" key={g}>
-                        <div className="row wrap">
-                          <label htmlFor={g}>{g}</label>
-                          {original[g] !== v ? (
-                            <span className="badge edit">Edited by you</span>
-                          ) : (
-                            <div className="inline wrap">
-                              {statuses
-                                .filter((s) =>
-                                  items.some(
-                                    (r) => r.group === g && r.status === s,
-                                  ),
-                                )
-                                .map((s) => (
-                                  <Status key={s} status={s} />
-                                ))}
-                            </div>
-                          )}
-                        </div>
-                        <textarea
-                          id={g}
-                          rows={Math.min(
-                            8,
-                            Math.max(2, v.split("\n").length + 1),
-                          )}
-                          value={v}
-                          onChange={(e) =>
-                            setFields({ ...fields, [g]: e.target.value })
-                          }
-                        />
-                        <details>
-                          <summary>Review evidence</summary>
-                          {items
-                            .filter((r) => r.group === g)
-                            .map((r, i) => (
-                              <p key={i}>
-                                {r.quote
-                                  ? "“" +
-                                    r.quote +
-                                    "” · " +
-                                    sources[r.source].name
-                                  : "No source for " + r.value}
-                              </p>
-                            ))}
-                        </details>
-                      </div>
-                    ))}
-                  </section>
-                  <div className="column">
-                    <section className="card panel">
-                      <h2>Deliverables checklist</h2>
-                      <p>
-                        {taskEdited ? "Edited by you. " : ""}Review tasks
-                        separately after changing the brief.
-                      </p>
-                      {tasks.map((t, i) => (
-                        <div key={i} className="task">
-                          <input
-                            type="checkbox"
-                            aria-label={"Complete " + t}
-                            checked={done.includes(i)}
-                            onChange={() =>
-                              setDone(
-                                done.includes(i)
-                                  ? done.filter((n) => n !== i)
-                                  : [...done, i],
-                              )
-                            }
-                          />
-                          <input
-                            aria-label={"Task " + (i + 1)}
-                            value={t}
-                            onChange={(e) =>
-                              setTasks(
-                                tasks.map((old, j) =>
-                                  i === j ? e.target.value : old,
-                                ),
-                              )
-                            }
-                          />
-                          <button
-                            className="icon"
-                            aria-label={"Remove task " + (i + 1)}
-                            onClick={() => {
-                              setTasks(tasks.filter((_, j) => j !== i));
-                              setDone(
-                                done
-                                  .filter((n) => n !== i)
-                                  .map((n) => (n > i ? n - 1 : n)),
-                              );
-                            }}
-                          >
-                            <X />
-                          </button>
-                        </div>
-                      ))}
-                      {!tasks.length && <p>To be confirmed</p>}
-                      <button
-                        className="link"
-                        onClick={() => setTasks([...tasks, ""])}
-                      >
-                        <Plus />
-                        Add task
-                      </button>
-                    </section>
-                    {questions}
-                  </div>
-                </div>
+              </section>
+              {items.length > 0 && !stale && (
+                <button
+                  className="link resume"
+                  onClick={() => go(1)}
+                  disabled={!!busy}
+                >
+                  Return to review <ArrowRight />
+                </button>
               )}
             </>
+          ) : (
+            <>
+              <header className="row wrap compact">
+                <div>
+                  <h1>
+                    Project <span>review</span>
+                  </h1>
+                  <p>
+                    {engine} · {items.length} findings across {sources.length}{" "}
+                    source{sources.length === 1 ? "" : "s"}
+                  </p>
+                </div>
+                <button className="outline" onClick={() => go(0)}>
+                  <PenLine />
+                  Edit request
+                </button>
+              </header>
+              {notice && (
+                <div role="status" className="warning">
+                  {notice}
+                </div>
+              )}
+              <section className="card source" id="source" tabIndex={-1}>
+                <div className="row">
+                  <h2>
+                    <FileText />
+                    Source material
+                  </h2>
+                  <select
+                    aria-label="Source material"
+                    value={source}
+                    onChange={(e) => {
+                      setSource(+e.target.value);
+                      setSelected(-1);
+                    }}
+                  >
+                    {sources.map((s, i) => (
+                      <option key={i} value={i}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="excerpt">
+                  {current?.source === source ? (
+                    <>
+                      {src.text.slice(0, current.start)}
+                      <mark ref={highlight}>{current.quote}</mark>
+                      {src.text.slice(current.start + current.quote.length)}
+                    </>
+                  ) : (
+                    src.text
+                  )}
+                </div>
+              </section>
+            </>
+          )}
+          <section className="analysis">
+            <div className="row analysisTitle">
+              <h2>
+                <ChartColumn />
+                Request analysis
+              </h2>
+              {stage ? (
+                <div className="inline analysisTools">
+                  <label className="search">
+                    <Search />
+                    <input
+                      type="search"
+                      aria-label="Filter findings"
+                      placeholder="Filter findings"
+                      value={filter}
+                      onChange={(e) => {
+                        setFilter(e.target.value);
+                        setSelected(-1);
+                      }}
+                    />
+                  </label>
+                  <button className="link jump" onClick={() => jump("draft")}>
+                    <PenLine /> Edit brief <ArrowDown />
+                  </button>
+                </div>
+              ) : (
+                <small className="waiting">
+                  <i />
+                  {busy
+                    ? "Processing"
+                    : text.trim() || attachments.length
+                      ? "Ready to analyze"
+                      : "Awaiting input"}
+                </small>
+              )}
+            </div>
+            <div className="card results">
+              <table aria-label="Request analysis">
+                <thead>
+                  <tr>
+                    {statuses.map((s, j) => (
+                      <th className={s} key={s} scope="col">
+                        <div>
+                          <Status status={s} />
+                          <span className="count">{columns[j].length}</span>
+                        </div>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  <tr>
+                    {statuses.map((s, j) => (
+                      <td key={s} className={s}>
+                        <div className="mobileHead" aria-hidden="true">
+                          <Status status={s} />
+                          <span className="count">{columns[j].length}</span>
+                        </div>
+                        {!stage ? (
+                          <p className="empty">{descriptions[j]}</p>
+                        ) : columns[j].length === 0 ? (
+                          <p className="empty">
+                            {filter
+                              ? "No matches."
+                              : "No " + s.toLowerCase() + " items."}
+                          </p>
+                        ) : (
+                          <ul>
+                            {columns[j].map(({ r, i }) => (
+                              <li key={i}>
+                                <button
+                                  className={
+                                    "finding" +
+                                    (selected === i ? " selected" : "")
+                                  }
+                                  aria-expanded={selected === i}
+                                  onClick={() => {
+                                    setSelected(i === selected ? -1 : i);
+                                    if (r.source >= 0) setSource(r.source);
+                                  }}
+                                >
+                                  <span className="row">
+                                    <strong>
+                                      {r.group === "Exclusions" &&
+                                        "Excluded · "}
+                                      {r.value}
+                                    </strong>
+                                    <ChevronDown />
+                                  </span>
+                                  {r.quote ? (
+                                    <q>{r.quote}</q>
+                                  ) : (
+                                    <span>{r.question || r.reason}</span>
+                                  )}
+                                  <small>
+                                    {r.group}
+                                    {r.source >= 0
+                                      ? " · " + sources[r.source].name
+                                      : ""}
+                                    {r.reason.startsWith("Conflict")
+                                      ? " · " + r.reason
+                                      : ""}
+                                  </small>
+                                </button>
+                                {selected === i && (
+                                  <div className="detail">
+                                    {r.quote && r.question && (
+                                      <p>{r.question}</p>
+                                    )}
+                                    {!r.question && <p>{r.reason}</p>}
+                                    <div className="inline wrap">
+                                      {r.quote && (
+                                        <button
+                                          className="link"
+                                          onClick={() => jump("source")}
+                                        >
+                                          View source
+                                        </button>
+                                      )}
+                                      <button
+                                        className="link"
+                                        onClick={() => jump(r.group)}
+                                      >
+                                        Edit in brief <ArrowDown />
+                                      </button>
+                                    </div>
+                                  </div>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+            {stage === 1 && (
+              <p className="note">
+                <Info />
+                Local rules and AI can miss details. Select a finding to check
+                the evidence before sharing.
+              </p>
+            )}
+          </section>
+          {stage === 1 && (
+            <section className="draft" id="draft" tabIndex={-1}>
+              <div className="row wrap draftheading">
+                <div>
+                  <h2>
+                    <PenLine />
+                    Project brief
+                  </h2>
+                  <p>Your edits stay separate from the original analysis.</p>
+                </div>
+                <div className="inline wrap">
+                  <button
+                    className="link subdued"
+                    onClick={() => open("Reset edits?")}
+                  >
+                    <RotateCcw />
+                    Reset edits
+                  </button>
+                  <button className="outline" onClick={download}>
+                    <Download />
+                    Download .txt
+                  </button>
+                  <button className="primary" onClick={() => copy(output)}>
+                    <Copy />
+                    Copy brief
+                  </button>
+                </div>
+              </div>
+              <div className="grid editor">
+                <section className="card panel">
+                  <h2>
+                    <FilePenLine />
+                    Project details
+                  </h2>
+                  {Object.entries(fields).map(([g, v]) => (
+                    <div className="field" key={g}>
+                      <div className="row wrap">
+                        <label htmlFor={g}>{g}</label>
+                        {original[g] !== v ? (
+                          <span className="badge edit">Edited by you</span>
+                        ) : (
+                          <div className="inline wrap">
+                            {statuses
+                              .filter((s) =>
+                                items.some(
+                                  (r) => r.group === g && r.status === s,
+                                ),
+                              )
+                              .map((s) => (
+                                <Status key={s} status={s} />
+                              ))}
+                          </div>
+                        )}
+                      </div>
+                      <textarea
+                        id={g}
+                        rows={Math.min(
+                          8,
+                          Math.max(2, v.split("\n").length + 1),
+                        )}
+                        value={v}
+                        onChange={(e) =>
+                          setFields({ ...fields, [g]: e.target.value })
+                        }
+                      />
+                      <details>
+                        <summary>Review evidence</summary>
+                        {items
+                          .filter((r) => r.group === g)
+                          .map((r, i) => (
+                            <p key={i}>
+                              {r.quote
+                                ? "“" +
+                                  r.quote +
+                                  "” · " +
+                                  sources[r.source].name
+                                : "No source for " + r.value}
+                            </p>
+                          ))}
+                      </details>
+                    </div>
+                  ))}
+                </section>
+                <div className="column">
+                  <section className="card panel">
+                    <h2>
+                      <ListChecks />
+                      Deliverables checklist
+                    </h2>
+                    <p>
+                      {taskEdited ? "Edited by you. " : ""}Review tasks
+                      separately after changing the brief.
+                    </p>
+                    {tasks.map((t, i) => (
+                      <div key={i} className="task">
+                        <input
+                          type="checkbox"
+                          aria-label={"Complete " + t}
+                          checked={done.includes(i)}
+                          onChange={() =>
+                            setDone(
+                              done.includes(i)
+                                ? done.filter((n) => n !== i)
+                                : [...done, i],
+                            )
+                          }
+                        />
+                        <input
+                          aria-label={"Task " + (i + 1)}
+                          value={t}
+                          onChange={(e) =>
+                            setTasks(
+                              tasks.map((old, j) =>
+                                i === j ? e.target.value : old,
+                              ),
+                            )
+                          }
+                        />
+                        <button
+                          className="icon"
+                          aria-label={"Remove task " + (i + 1)}
+                          onClick={() => {
+                            setTasks(tasks.filter((_, j) => j !== i));
+                            setDone(
+                              done
+                                .filter((n) => n !== i)
+                                .map((n) => (n > i ? n - 1 : n)),
+                            );
+                          }}
+                        >
+                          <X />
+                        </button>
+                      </div>
+                    ))}
+                    {!tasks.length && <p>To be confirmed</p>}
+                    <button
+                      className="link"
+                      onClick={() => setTasks([...tasks, ""])}
+                    >
+                      <Plus />
+                      Add task
+                    </button>
+                  </section>
+                  {questions}
+                </div>
+              </div>
+            </section>
           )}
         </div>
       </main>
@@ -1059,17 +1047,17 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
           ) : modal === "How it works" ? (
             <>
               <p>
-                1. Paste one request or add text-based PDFs, Word DOCX or TXT
-                files. Image-only pages are skipped. Click an attachment name to
-                check its extracted text.
+                1. Paste one request or attach up to three text-based PDF, DOCX
+                or TXT files (10 MB each). Image-only pages are skipped. Click
+                an attachment name to check its extracted text.
               </p>
               <p>
                 2. Analyze the request and select a finding to check its source.
                 Missing items have no supporting quote.
               </p>
               <p>
-                3. Edit the brief, tasks and questions. Copy or download your
-                work before reloading the page.
+                3. Scroll below the analysis to edit the brief, tasks and
+                questions. Copy or download your work before reloading the page.
               </p>
             </>
           ) : modal === "Extracted text" ? (

@@ -1,1 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="11" fill="#007c70"/><path d="M11 9h13l5 5v17H11zM23 9v6h6M15 21l4 4 7-7" fill="none" stroke="white" stroke-width="2.5" stroke-linejoin="round"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40" fill="none" aria-hidden="true">
+<defs><linearGradient id="fold" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#e6dbff"/><stop offset=".52" stop-color="#a888ff"/><stop offset="1" stop-color="#6c36ff"/></linearGradient></defs>
+<path d="M2 27 20 17l18 10-18 10z" fill="#6c45ec"/>
+<path d="M2 20 20 10l18 10-18 10z" fill="#ae8bff" stroke="#0c0c16" stroke-width="2" stroke-linejoin="round"/>
+<path d="M2 13 20 3l18 10-18 10z" fill="url(#fold)" stroke="#0c0c16" stroke-width="2" stroke-linejoin="round"/>
+<path d="m13 13 5 3 9-6" stroke="#241742" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
