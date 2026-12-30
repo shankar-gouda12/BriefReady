@@ -28,6 +28,34 @@ describe("Evidence and commitments", () => {
     expect(draftFor(run(samples[1][1])).Exclusions).toBe(
       "delivery\nonline payments",
     ));
+  it("flags vague wording missed by Gemini without adding confirmed features", () => {
+    const text = "Build a modern website with a menu. Launch ASAP.";
+    const rows = review(
+      [{ name: "Request", text }],
+      [
+        {
+          source: 0,
+          group: "Project",
+          quote: "Build a modern website with a menu.",
+          value: "website",
+        },
+        {
+          source: 0,
+          group: "Deadline",
+          quote: "Launch ASAP.",
+          value: "ASAP",
+          unclear: true,
+        },
+      ],
+    );
+    expect(
+      rows
+        .filter((r) => r.status === "Unclear")
+        .map((r) => r.value)
+        .sort(),
+    ).toEqual(["ASAP", "modern"]);
+    expect(tasksFor(rows)).toEqual(["website"]);
+  });
   it("keeps vague dates open", () =>
     expect(draftFor(run("Build a modern website quickly.")).Deadline).toContain(
       "To be confirmed",

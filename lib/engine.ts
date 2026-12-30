@@ -220,7 +220,27 @@ function local(sources: Source[]) {
 }
 export function review(sources: Source[], model?: Claim[]) {
   const rows: Item[] = [];
-  const candidates = model?.length ? model : local(sources);
+  // Gemini may extract a concrete feature while skipping a vague modifier.
+  // Supplement only open questions, never new commitments.
+  const candidates = model?.length ? [...model] : local(sources);
+  if (model?.length) {
+    for (const flag of local(sources)) {
+      if (
+        flag.unclear &&
+        (flag.group === "Design" ||
+          (flag.group === "Deadline" && rush.test(flag.value))) &&
+        !model.some(
+          (item) =>
+            item.group === flag.group &&
+            item.source === flag.source &&
+            item.value.toLowerCase().includes(flag.value.toLowerCase()) &&
+            (item.quote.includes(flag.quote) ||
+              flag.quote.includes(item.quote)),
+        )
+      )
+        candidates.push(flag);
+    }
+  }
   for (const candidate of candidates) {
     // A named feature alone doesn't establish a page or screen in scope.
     const c: Claim =
