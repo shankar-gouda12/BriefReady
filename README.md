@@ -11,6 +11,14 @@ A project review workspace for freelancers and small teams. Start with a pasted 
 3. Choose **Edit brief** to jump below the Confirmed, Unclear and Missing table. You can also expand any finding and choose **Edit in brief** to focus its field. The menu and contact form appear in the checklist. Online payments stay under exclusions because the client explicitly ruled them out.
 4. Edit a field and copy the draft or download it as a text file. The app labels your changes so they remain distinct from the original request.
 
+## Ask for the missing details
+
+1. Analyze the bakery example. Select **Clarify gaps** or expand a finding and choose **Answer question**. The Question assistant lists unresolved decisions in priority order.
+2. Copy one question, or use **Copy questions** in the editor for a short list. Choose **Skip** when the client has not answered. Skipping leaves the decision open.
+3. Enter the client's reply and choose **Add to brief**. This updates the matching draft field and removes the question from the open list. The source table and checklist stay unchanged. Review tasks separately before sharing. Manually edited question text is preserved. **Reset edits** clears answers and edits. Refreshing clears the workspace.
+
+The assistant works locally with project-specific questions from lib/questions.ts. On a configured server, **Tailor with Gemini** offers an optional second step, even after local review. Review the preview before choosing **Generate questions**. The assistant sends up to 12 confirmed details and up to 12 outstanding questions per request, with their categories and IDs. They can contain excerpts from uploaded or pasted content. This step excludes typed answers, edited brief fields and file attachments. The server validates question structure and IDs, but a valid response may still miss the point. Review suggestions before sharing. If generation fails the current questions remain available.
+
 ## Run locally
 
 Use Node.js 24 and npm. From the folder with package.json run:

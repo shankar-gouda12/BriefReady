@@ -1127,3 +1127,193 @@ dialog::backdrop {
     padding-inline: 6px;
   }
 }
+
+/* Question assistant */
+.assistant {
+  margin-top: 28px;
+  padding: 22px;
+  scroll-margin: 16px;
+  background:
+    linear-gradient(120deg, #1e1933, #13131f 60%) padding-box,
+    linear-gradient(120deg, #624795, #35304c) border-box;
+  border: 1px solid transparent;
+}
+.assistant:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.assistant > p {
+  margin-top: 10px;
+  font-size: 13px;
+}
+.remaining {
+  border-radius: 18px;
+  font-size: 12px;
+  font-weight: 550;
+  letter-spacing: 0;
+  background: #aa83ff1a;
+  color: var(--bright);
+  padding: 3px 9px;
+}
+.aiTailor {
+  font-size: 13px;
+  background: #241c3e;
+  color: #d4bfff;
+  border-color: #574187;
+  min-height: 37px;
+}
+.assistantBody {
+  display: grid;
+  grid-template-columns: 28% 1fr;
+  align-items: start;
+  gap: 24px;
+  margin-top: 18px;
+}
+.topicPicker {
+  display: none;
+}
+.guideList {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  max-height: 280px;
+  overflow: auto;
+  padding: 2px 6px 2px 2px;
+}
+.guideList button {
+  justify-content: start;
+  border-radius: 9px;
+  text-align: left;
+  padding: 10px 11px;
+  font-size: 13px;
+  min-height: 40px;
+  font-weight: 500;
+  color: var(--muted);
+  border: 1px solid transparent;
+}
+.guideList button i {
+  flex: none;
+  border-radius: 50%;
+  height: 7px;
+  width: 7px;
+  background: var(--status);
+}
+.guideList button span {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.guideList button svg {
+  margin-left: auto;
+  width: 16px;
+  visibility: hidden;
+}
+.guideList button[aria-pressed="true"] svg {
+  visibility: visible;
+}
+.guideList button[aria-pressed="true"],
+.guideList button:hover {
+  background: #ffffff08;
+  border-color: #48405f;
+  color: white;
+}
+.ask {
+  min-width: 0;
+  border-left: 1px solid var(--line);
+  padding-left: 24px;
+}
+.ask h3 {
+  font-size: 18px;
+  line-height: 1.48;
+  margin: 6px 0 15px;
+  letter-spacing: -0.025em;
+  font-weight: 560;
+  overflow-wrap: anywhere;
+}
+.ask small {
+  color: var(--status, var(--muted));
+  font-weight: 550;
+}
+.pager {
+  gap: 6px;
+}
+.ask textarea {
+  margin-bottom: 12px;
+}
+.ask .primary {
+  min-height: 38px;
+  font-size: 13px;
+}
+.answerLink {
+  margin-bottom: 10px;
+}
+.assistant .excerpt p {
+  font-size: 13px;
+  margin: 4px 0;
+}
+.analysisTools {
+  flex-wrap: wrap;
+}
+.panel p .link {
+  margin-left: 8px;
+}
+@media (max-width: 860px) {
+  .analysisTitle {
+    flex-wrap: wrap;
+  }
+  .analysisTools {
+    width: 100%;
+    justify-content: flex-start;
+  }
+  .search {
+    max-width: 33%;
+  }
+  .guideList button {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 680px) {
+  .assistant {
+    padding: 14px;
+  }
+  .assistantBody {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    margin-top: 10px;
+  }
+  .guideList {
+    display: none;
+  }
+  .topicPicker {
+    display: block;
+    max-width: 100%;
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+  }
+  .ask {
+    border-left: none;
+    border-top: 1px solid var(--line);
+    padding: 10px 0 0;
+  }
+  .ask h3 {
+    font-size: 17px;
+  }
+  .ask textarea {
+    font-size: 16px;
+  }
+  .ask .inline {
+    gap: 8px;
+  }
+  .ask .primary {
+    padding-inline: 10px;
+  }
+  .analysisTools {
+    gap: 12px;
+    justify-content: space-between;
+  }
+  .search {
+    max-width: 100%;
+    width: 100%;
+  }
+}

@@ -186,3 +186,86 @@ test("analysis stays above the editor and retains the original evidence", async 
     .click();
   await expect(p.locator("#Deadline")).toHaveValue(/To be confirmed/);
 });
+
+test("assistant adds only the chosen answer, preserves evidence and resets", async ({
+  page: p,
+}, info) => {
+  await p.getByText("Try a sample").click();
+  await p.getByText("Bakery website", { exact: true }).click();
+  await p.getByText("Analyze request").click();
+  await p.getByRole("button", { name: /Clarify gaps/ }).click();
+  const panel = p.getByRole("region", { name: "Question assistant" });
+  await expect(panel).toBeVisible();
+  await expect(panel.locator("h3")).toContainText("contact form");
+  await panel.screenshot({ path: info.outputPath("assistant.png") });
+  await p.locator(".results").getByText("ASAP", { exact: true }).click();
+  await p.getByRole("button", { name: "Answer question" }).click();
+  await expect(panel.locator("h3")).toContainText("exact delivery date");
+  const answer = p.getByLabel("Client answer");
+  await answer.fill("21 April 2027");
+  await panel.getByText("Skip", { exact: true }).click();
+  await expect(answer).toHaveValue("");
+  await panel.getByRole("button", { name: /Deadline/ }).click();
+  await expect(answer).toHaveValue("21 April 2027");
+  await panel.getByText("Add to brief").click();
+  await expect(p.locator("#Deadline")).toHaveValue("21 April 2027");
+  await expect(p.locator("mark")).toContainText("ASAP");
+  await expect(
+    p.getByRole("textbox", { name: "Client questions" }),
+  ).not.toHaveValue(/ASAP/);
+  await p.setViewportSize({ width: 375, height: 812 });
+  await panel.screenshot({ path: info.outputPath("assistant-mobile.png") });
+  expect(await p.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(
+    375,
+  );
+  await p.getByText("Reset edits", { exact: true }).click();
+  await p
+    .getByRole("dialog")
+    .getByRole("button", { name: "Reset edits" })
+    .click();
+  await expect(p.locator("#Deadline")).toHaveValue(/To be confirmed/);
+  await expect(panel.getByRole("combobox")).toContainText("Deadline");
+});
+test("Gemini can tailor a question without sending the original request or typed answers", async ({
+  page: p,
+}) => {
+  await p
+    .locator("#request")
+    .fill("Build a bakery website with a contact form. Launch ASAP.");
+  await p.getByText("Analyze request").click();
+  const tailor = p.getByRole("button", { name: "Tailor with Gemini" });
+  test.skip((await tailor.count()) === 0, "Requires a Gemini-enabled build");
+  await p.getByLabel("Client answer").fill("Private answer");
+  let calls = 0;
+  await p.route("**/api/review", async (route) => {
+    calls++;
+    const body = route.request().postDataJSON();
+    expect(body.mode).toBe("questions");
+    expect(JSON.stringify(body)).not.toMatch(
+      /Private answer|Build a bakery website/,
+    );
+    await route.fulfill({
+      json: {
+        questions: body.gaps.map((g: { id: number }, i: number) => ({
+          id: g.id,
+          text:
+            i === 0
+              ? "Who should get bakery inquiries?"
+              : "Please clarify item " + i + "?",
+        })),
+      },
+    });
+  });
+  await tailor.click();
+  await expect(p.getByRole("dialog")).toContainText("Google Gemini");
+  expect(calls).toBe(0);
+  await p.getByText("Generate questions").click();
+  await expect(p.locator(".ask h3")).toHaveText(
+    "Who should get bakery inquiries?",
+  );
+  await expect(p.getByLabel("Client answer")).toHaveValue("Private answer");
+  await expect(
+    p.getByRole("textbox", { name: "Client questions" }),
+  ).toHaveValue(/bakery inquiries/);
+  expect(calls).toBe(1);
+});

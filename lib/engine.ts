@@ -1,3 +1,4 @@
+import { tailorQuestions, placeholderFor } from "./questions";
 export type Source = { name: string; text: string };
 export const groups = [
   "Project",
@@ -335,6 +336,38 @@ export function review(sources: Source[], model?: Claim[]) {
       question: "Where should contact form submissions be sent?",
     });
   }
+  // A count establishes scope size, but not the names of the pages.
+  const count = rows.find(
+    (r) =>
+      r.group === "Pages" &&
+      r.status === "Confirmed" &&
+      /^(?:\d+|two|three|four|five|six|seven|eight|nine|ten)[ -](?:pages|screens)$/i.test(
+        r.value,
+      ),
+  );
+  if (
+    count &&
+    !sources.some((s) =>
+      /\b(?:pages|screens)\s*(?:include|are|:|[-–—])\s*.+|\bhome\s*,|(?:pages|screens)\s*\([^)]*\)/i.test(
+        s.text,
+      ),
+    ) &&
+    !rows.some((r) => r !== count && r.group === "Pages")
+  ) {
+    rows.push({
+      group: "Pages",
+      value: /screens/i.test(count.value) ? "Screen names" : "Page names",
+      status: "Missing",
+      source: -1,
+      quote: "",
+      start: -1,
+      reason: "Only a count was specified",
+      question:
+        "Which " +
+        count.value +
+        " should be included? Please list them by name.",
+    });
+  }
   const required: Group[] = [
     "Project",
     "Deliverables",
@@ -390,6 +423,7 @@ export function review(sources: Source[], model?: Claim[]) {
   rows.forEach((r) => {
     if (r.status !== "Confirmed") r.question = r.question || questions[r.group];
   });
+  tailorQuestions(rows);
   const rank = (r: Item) =>
     r.reason.startsWith("Conflict") ? -1 : priority.indexOf(r.group);
   return rows.sort(
@@ -409,7 +443,7 @@ export function draftFor(rows: Item[]) {
       ),
     ];
     for (const r of items.filter((r) => r.status !== "Confirmed"))
-      lines.push((r.value === g ? "" : r.value + " — ") + "To be confirmed");
+      lines.push(placeholderFor(r));
     fields[g] = [...new Set(lines)].join("\n");
   }
   return fields;

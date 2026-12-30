@@ -237,3 +237,123 @@ describe("AI boundary with simulated provider", () => {
       },
     );
 });
+
+import { openDecisions, withAnswer } from "../lib/questions";
+describe("Question assistant", () => {
+  it("asks about the missing detail using only the confirmed scope", () => {
+    const rows = run(samples[0][1]);
+    const gaps = openDecisions(rows);
+    expect(gaps.every((g) => g.item.status !== "Confirmed")).toBe(true);
+    expect(gaps.find((g) => g.item.group === "Pages")?.question).toContain(
+      "bakery website",
+    );
+    expect(
+      gaps.find((g) => g.item.group === "Content owner")?.question,
+    ).toContain("supply the text and images");
+    expect(gaps.find((g) => g.item.group === "Deadline")?.question).toMatch(
+      /ASAP.*exact/,
+    );
+    expect(
+      gaps.find((g) => g.item.group === "Acceptance")?.question,
+    ).not.toContain("payments");
+  });
+  it("keeps a supplied page count while asking for the page names", () => {
+    const rows = run("Create a website with 5 pages.");
+    const gap = openDecisions(rows).find((g) => g.item.group === "Pages")!;
+    expect(gap.question).toContain("5 pages");
+    const value = withAnswer(draftFor(rows).Pages, gap, "A, B, C, D, E");
+    expect(value).toContain("5 pages");
+    expect(value).toContain("A, B, C, D, E");
+    expect(value).not.toContain("To be confirmed");
+    expect(
+      openDecisions(
+        run("Build a website. Pages: Home, Work, About and Contact."),
+      ).some((g) => g.item.group === "Pages"),
+    ).toBe(false);
+  });
+  it("groups conflicting dates in one question, preserving the input", () => {
+    const rows = run(samples[2][1]);
+    const deadlines = openDecisions(rows).filter(
+      (g) => g.item.group === "Deadline",
+    );
+    expect(deadlines).toHaveLength(1);
+    expect(deadlines[0].question).toMatch(/12 February 2027.*19 February 2027/);
+    expect(
+      withAnswer(draftFor(rows).Deadline, deadlines[0], "19 February 2027"),
+    ).toBe("19 February 2027");
+    expect(draftFor(rows).Deadline).toContain("To be confirmed");
+  });
+  it("leaves edited text and other deliverables intact", () => {
+    const rows = run(samples[0][1]);
+    const gap = openDecisions(rows).find(
+      (g) => g.item.value === "Form destination",
+    )!;
+    const old = draftFor(rows).Deliverables + "\nCustom scope";
+    const result = withAnswer(old, gap, "Bakery team");
+    expect(result).toContain("contact form");
+    expect(result).toContain("Bakery team");
+    expect(result).toContain("Custom scope");
+    expect(result).not.toContain("To be confirmed");
+    expect(withAnswer(old, gap, "  ")).toBe(old);
+  });
+  it.each([true, false])(
+    "accepts only questions tied to requested IDs (valid = %s)",
+    async (valid) => {
+      const payload = JSON.stringify({
+        mode: "questions",
+        context: [{ group: "Project", value: "bakery website" }],
+        gaps: [
+          {
+            id: 2,
+            group: "Pages",
+            status: "Missing",
+            question: "Which pages should we include?",
+          },
+        ],
+        answers: "private note",
+      });
+      vi.stubEnv("GEMINI_API_KEY", "test-only");
+      const provider = vi.fn(async (_url: string, _init: RequestInit) =>
+        Response.json({
+          choices: [
+            {
+              message: {
+                content: JSON.stringify({
+                  questions: [
+                    {
+                      id: valid ? 2 : 99,
+                      text: "Which pages does the bakery website need?",
+                    },
+                  ],
+                }),
+              },
+            },
+          ],
+        }),
+      );
+      vi.stubGlobal("fetch", provider);
+      try {
+        const res = await POST(
+          new Request("http://localhost/api/review", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "content-length": String(payload.length),
+              "x-real-ip": "test-questions",
+            },
+            body: payload,
+          }),
+        );
+        expect(res.status).toBe(valid ? 200 : 422);
+        expect(String(provider.mock.calls[0][1].body)).not.toContain(
+          "private note",
+        );
+        if (valid)
+          expect((await res.json()).questions[0].text).toContain("bakery");
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+      }
+    },
+  );
+});

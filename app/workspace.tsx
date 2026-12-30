@@ -30,10 +30,11 @@ import {
   MessagesSquare,
   Search,
 } from "lucide-react";
+import { QuestionAssistant } from "./assistant";
+import { openDecisions, withAnswer, type Gap } from "../lib/questions";
 import { Aurora, Brand } from "./art";
 import {
   review,
-  questionsFor,
   draftFor,
   tasksFor,
   samples,
@@ -108,8 +109,13 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
   const [fields, setFields] = useState<Record<string, string>>({}),
     [tasks, setTasks] = useState<string[]>([]),
     [done, setDone] = useState<number[]>([]);
-  const [qs, setQs] = useState(""),
-    [manual, setManual] = useState(""),
+  const [active, setActive] = useState(-1);
+  const [applied, setApplied] = useState<number[]>([]);
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [suggestions, setSuggestions] = useState<Record<number, string>>({});
+  const [revision, setRevision] = useState(0);
+  const [editedQuestions, setEditedQuestions] = useState<string | null>(null);
+  const [manual, setManual] = useState(""),
     [preview, setPreview] = useState<Attachment>();
   const [showAll, setShowAll] = useState(false);
   const file = useRef<HTMLInputElement>(null),
@@ -129,11 +135,59 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     originalTasks = tasksFor(items);
   const current = items[selected],
     src = sources[source];
+  const decisions = openDecisions(items);
+  const pending = decisions.filter((g) => !applied.includes(g.id));
+  const queries = pending.map((g) => suggestions[g.id] || g.question);
+  const qs =
+    editedQuestions ?? queries.slice(0, showAll ? undefined : 5).join("\n");
+  function clearAssistant() {
+    setRevision((r) => r + 1);
+    setApplied([]);
+    setSuggestions({});
+    setAnswers({});
+    setEditedQuestions(null);
+    setActive(-1);
+    setShowAll(false);
+  }
+  function applyAnswer(gap: Gap) {
+    const group = gap.item.group;
+    if (!answers[gap.id]?.trim()) return;
+    setFields((old) => ({
+      ...old,
+      [group]: withAnswer(old[group], gap, answers[gap.id]),
+    }));
+    setApplied((old) => [...old, gap.id]);
+    setEditedQuestions((old) =>
+      old === null
+        ? null
+        : old
+            .split("\n")
+            .filter(
+              (line) => line !== gap.question && line !== suggestions[gap.id],
+            )
+            .join("\n"),
+    );
+    const n = pending.indexOf(gap);
+    setActive((pending[n + 1] || pending[0])?.id ?? -1);
+    announce("Added to " + group + " in the draft");
+  }
+  function showGap(item: Item) {
+    const gap = pending.find((g) => g.members.includes(item));
+    if (gap) {
+      setActive(gap.id);
+      jump("assistant");
+    }
+  }
+  function suggestion(item: Item) {
+    const gap = decisions.find((g) => g.members.includes(item));
+    return (gap && suggestions[gap.id]) || item.question;
+  }
   const dirty =
     JSON.stringify(fields) !== JSON.stringify(original) ||
     JSON.stringify(tasks) !== JSON.stringify(originalTasks) ||
     done.length > 0 ||
-    qs !== questionsFor(items).slice(0, 5).join("\n");
+    editedQuestions !== null ||
+    Object.values(answers).some(Boolean);
   function go(s: number) {
     setStage(s);
     setError("");
@@ -164,7 +218,7 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     setText("");
     setDone([]);
     setTasks([]);
-    setQs("");
+    clearAssistant();
     setAI(false);
     setModal("");
     setPreview(undefined);
@@ -176,8 +230,7 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     setFields(draftFor(rows));
     setTasks(tasksFor(rows));
     setDone([]);
-    setQs(questionsFor(rows).slice(0, 5).join("\n"));
-    setShowAll(false);
+    clearAssistant();
   }
   function sample(index: number) {
     reset();
@@ -346,7 +399,7 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
   const open = (m: string) => {
     setModal(m);
   };
-  const queries = questionsFor(items);
+
   const questions = (
     <section className="card panel">
       <div className="row wrap">
@@ -362,26 +415,42 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
           <Copy /> Copy questions
         </button>
       </div>
-      <p>Questions are ordered by priority. Edit one per line.</p>
+      <p>
+        {editedQuestions === null
+          ? "Open questions in priority order. Edit one per line."
+          : "Your edited list is preserved."}
+        {editedQuestions !== null && (
+          <button
+            className="link"
+            onClick={() => {
+              if (
+                window.confirm(
+                  "Replace your question edits with the current open questions?",
+                )
+              )
+                setEditedQuestions(null);
+            }}
+          >
+            Restore open questions
+          </button>
+        )}
+      </p>
       <textarea
         aria-label="Client questions"
         value={qs}
         rows={9}
-        onChange={(e) => setQs(e.target.value)}
+        onChange={(e) => setEditedQuestions(e.target.value)}
       />
-      {queries.length > 5 &&
-        !showAll &&
-        qs === queries.slice(0, 5).join("\n") && (
-          <button
-            className="link"
-            onClick={() => {
-              setQs(queries.join("\n"));
-              setShowAll(true);
-            }}
-          >
-            View all questions <ChevronDown />
-          </button>
-        )}
+      {queries.length > 5 && !showAll && editedQuestions === null && (
+        <button
+          className="link"
+          onClick={() => {
+            setShowAll(true);
+          }}
+        >
+          View all questions <ChevronDown />
+        </button>
+      )}
     </section>
   );
   const columns = statuses.map((status) =>
@@ -390,7 +459,7 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
       .filter(
         ({ r }) =>
           r.status === status &&
-          [r.group, r.value, r.quote, r.question, sources[r.source]?.name]
+          [r.group, r.value, r.quote, suggestion(r), sources[r.source]?.name]
             .join(" ")
             .toLowerCase()
             .includes(filter.trim().toLowerCase()),
@@ -462,8 +531,8 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
                   Project brief <span>analyzer</span>
                 </h1>
                 <p>
-                  Turn client requests into clear requirements and an editable
-                  project brief.
+                  Turn client requests into clear briefs and get questions for
+                  the details they leave out.
                 </p>
               </header>
               <section
@@ -717,6 +786,15 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
                       }}
                     />
                   </label>
+                  {pending.length > 0 && (
+                    <button
+                      className="link clarify"
+                      onClick={() => jump("assistant")}
+                    >
+                      <Sparkles />
+                      Clarify gaps ({pending.length})
+                    </button>
+                  )}
                   <button className="link jump" onClick={() => jump("draft")}>
                     <PenLine /> Edit brief <ArrowDown />
                   </button>
@@ -788,7 +866,7 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
                                   {r.quote ? (
                                     <q>{r.quote}</q>
                                   ) : (
-                                    <span>{r.question || r.reason}</span>
+                                    <span>{suggestion(r) || r.reason}</span>
                                   )}
                                   <small>
                                     {r.group}
@@ -803,9 +881,23 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
                                 {selected === i && (
                                   <div className="detail">
                                     {r.quote && r.question && (
-                                      <p>{r.question}</p>
+                                      <p>{suggestion(r)}</p>
                                     )}
                                     {!r.question && <p>{r.reason}</p>}
+                                    {r.status !== "Confirmed" &&
+                                      (pending.some((g) =>
+                                        g.members.includes(r),
+                                      ) ? (
+                                        <button
+                                          className="link answerLink"
+                                          onClick={() => showGap(r)}
+                                        >
+                                          <MessagesSquare />
+                                          Answer question
+                                        </button>
+                                      ) : (
+                                        <p>Answer added to draft</p>
+                                      ))}
                                     <div className="inline wrap">
                                       {r.quote && (
                                         <button
@@ -842,6 +934,26 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
               </p>
             )}
           </section>
+          {stage === 1 && (
+            <QuestionAssistant
+              key={revision}
+              items={items}
+              gaps={pending}
+              active={active}
+              change={setActive}
+              answers={answers}
+              typeAnswer={(id, value) =>
+                setAnswers((old) => ({ ...old, [id]: value }))
+              }
+              hasAI={hasAI}
+              copy={copy}
+              add={applyAnswer}
+              suggestions={suggestions}
+              personalize={(values) =>
+                setSuggestions((old) => ({ ...old, ...values }))
+              }
+            />
+          )}
           {stage === 1 && (
             <section className="draft" id="draft" tabIndex={-1}>
               <div className="row wrap draftheading">
@@ -1056,8 +1168,9 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
                 Missing items have no supporting quote.
               </p>
               <p>
-                3. Scroll below the analysis to edit the brief, tasks and
-                questions. Copy or download your work before reloading the page.
+                3. Use Clarify gaps to copy questions or add client answers to
+                the draft. Scroll down to edit the brief, tasks and questions.
+                Copy or download your work before reloading the page.
               </p>
             </>
           ) : modal === "Extracted text" ? (
