@@ -26,7 +26,7 @@ const json = (data: unknown, status = 200) =>
   Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
 const requests = new Map<string, number[]>();
 export async function POST(req: Request) {
-  const key = process.env.GEMINI_API_KEY;
+  const key = process.env.GEMINI_API_KEY?.trim();
   if (!key) return json({ error: "AI mode is not configured." }, 503);
   if (
     req.headers.get("sec-fetch-site") === "cross-site" ||
@@ -56,7 +56,7 @@ export async function POST(req: Request) {
         signal: AbortSignal.timeout(34000),
         cache: "no-store",
         body: JSON.stringify({
-          model: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+          model: process.env.GEMINI_MODEL?.trim() || "gemini-3.5-flash-lite",
           response_format: { type: "json_object" },
           messages: [
             {
@@ -74,11 +74,23 @@ export async function POST(req: Request) {
         }),
       },
     );
+    // Never forward a provider error body. It may contain request data.
+    if (response.status === 429)
+      return json({ error: "Gemini usage limit reached." }, 429);
+    if ([401, 403, 404].includes(response.status))
+      return json({ error: "Gemini access is unavailable." }, 503);
     if (!response.ok) throw Error();
     const output = schema.parse(
       JSON.parse((await response.json()).choices[0].message.content),
     );
-    if (output.items.some((c) => !src.data[c.source]?.text.includes(c.quote)))
+    if (
+      output.items.some(
+        (c) =>
+          !c.quote.trim() ||
+          !c.value.trim() ||
+          !src.data[c.source]?.text.includes(c.quote),
+      )
+    )
       throw Error();
     return json(review(src.data, output.items));
   } catch {

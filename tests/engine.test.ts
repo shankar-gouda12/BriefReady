@@ -103,11 +103,52 @@ describe("AI boundary with simulated provider", () => {
         body: payload,
       }),
     );
-  it("falls back safely without a key", async () => {
-    vi.stubEnv("GEMINI_API_KEY", "");
-    expect((await send()).status).toBe(503);
-    vi.unstubAllEnvs();
+  it.each(["", "   "])("ignores a blank API key %j", async (key) => {
+    vi.stubEnv("GEMINI_API_KEY", key);
+    const provider = vi.fn();
+    vi.stubGlobal("fetch", provider);
+    try {
+      expect((await send()).status).toBe(503);
+      expect(provider).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
+  it.each([
+    [403, 503],
+    [429, 429],
+    [500, 502],
+  ])(
+    "sanitizes provider status %i and keeps credentials server-side",
+    async (status, expected) => {
+      vi.stubEnv("GEMINI_API_KEY", "  test-only  ");
+      const provider = vi.fn(
+        async (_url: string, _init: RequestInit) =>
+          new Response("private error: test-only", { status }),
+      );
+      vi.stubGlobal("fetch", provider);
+      try {
+        const r = await send();
+        expect(r.status).toBe(expected);
+        expect(await r.text()).not.toMatch(/private error|test-only/);
+        const [url, init] = provider.mock.calls[0];
+        expect(url).toBe(
+          "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions",
+        );
+        expect(new Headers(init.headers).get("authorization")).toBe(
+          "Bearer test-only",
+        );
+        expect(JSON.parse(String(init.body)).messages[1].content).toBe(
+          JSON.stringify(["Build a website."]),
+        );
+        expect(String(init.body)).not.toContain("test-only");
+      } finally {
+        vi.unstubAllGlobals();
+        vi.unstubAllEnvs();
+      }
+    },
+  );
   for (const bad of [true, false])
     it(
       bad ? "refuses fabricated quotes" : "validates structured AI output",

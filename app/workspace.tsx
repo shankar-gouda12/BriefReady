@@ -167,8 +167,10 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     [error, setError] = useState(""),
     [drag, setDrag] = useState(false);
   const [ai, setAI] = useState(false),
-    [engine, setEngine] = useState(""),
+    [usedGemini, setUsedGemini] = useState(false),
     [notice, setNotice] = useState("");
+  const engine = usedGemini ? "Gemini + evidence checks" : "Local rules";
+  const showGemini = stage === 0 ? ai : usedGemini;
   const [items, setItems] = useState<Item[]>([]),
     [sources, setSources] = useState<Source[]>([]),
     [source, setSource] = useState(0);
@@ -321,7 +323,9 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
     setNotice("");
     setError("");
     let rows: Item[] | undefined;
-    if (ai && hasAI)
+    if (ai && hasAI) {
+      let reason =
+        "Gemini was unavailable or its evidence could not be verified.";
       try {
         const r = await fetch("/api/review", {
           method: "POST",
@@ -329,14 +333,23 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
           body: JSON.stringify(docs),
           signal: AbortSignal.timeout(42000),
         });
+        if (r.status === 429)
+          reason = "The review limit was reached. Try again later.";
+        if (r.status === 503)
+          reason =
+            "Gemini access is unavailable. The site owner can check the API key and model settings.";
         if (!r.ok) throw Error();
         rows = await r.json();
       } catch {
         setNotice(
-          "AI review was unavailable. We used local rules instead. Check the results against your source.",
+          reason +
+            " We used local rules for this review. Check the results against your source.",
         );
+      } finally {
+        setAI(false);
       }
-    setEngine(rows ? "Gemini + evidence checks" : "Local rules");
+    }
+    setUsedGemini(!!rows);
     try {
       rows = rows || review(docs);
     } catch {
@@ -530,9 +543,19 @@ export default function Workspace({ hasAI }: { hasAI: boolean }) {
           <button className="privacy" onClick={() => open("Review settings")}>
             <ShieldCheck />
             <span>
-              <strong>{ai ? "AI review" : "Local review"}</strong>
+              <strong>{showGemini ? "Gemini review" : "Local review"}</strong>
               <small>
-                {ai ? "Text shared with Gemini" : "Processed in your browser"}
+                {stage === 0
+                  ? ai
+                    ? "Sends text to Gemini"
+                    : hasAI
+                      ? "Gemini available"
+                      : "Processed in your browser"
+                  : usedGemini
+                    ? "Text shared with Gemini"
+                    : notice
+                      ? "Gemini fallback"
+                      : "Processed in your browser"}
               </small>
             </span>
           </button>

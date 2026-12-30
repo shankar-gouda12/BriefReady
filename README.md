@@ -33,7 +33,16 @@ npx vercel --prod
 
 Choose a new project in your intended team. Keep the default Next.js output directory and the package build script. Do not select dist as the site root. Check the production URL in a signed-out browser and test a sample, a document and the editor before sharing. Vercel instructions: https://vercel.com/docs/frameworks/full-stack/nextjs
 
-### Optional Gemini mode
+### Test Gemini on the live demo
+
+1. Choose **Try a sample** and select **Bakery website**. Use synthetic content for testing.
+2. Open **Settings**, select **Use Gemini for the next analysis**, and click **Done**.
+3. Click **Analyze request**. Look for **Gemini + evidence checks** under the review heading. Select a finding to compare it with the original text.
+4. Choose **Edit request**. The next analysis runs locally unless you opt in again. If a limit or provider error occurs, the review shows **Local rules** and a warning.
+
+### Configure Gemini on your own deployment
+
+Create a dedicated key in [Google AI Studio](https://aistudio.google.com/apikey). In Vercel, open the project's **Settings → Environment Variables**. Save `GEMINI_API_KEY` as **Sensitive** for **Production** and redeploy. Use a fresh key if a credential was ever shared in chat or committed to source control. Disable the exposed key in AI Studio. GitHub does not need the key.
 
 Local review works without keys. To enable Gemini, put GEMINI_API_KEY in .env.local for development or in the Vercel project’s server-side Production environment variables, then rebuild and redeploy. Never use a public variable or commit the key. GEMINI_MODEL can override the default gemini-3.5-flash-lite with a model supported by your account. The provider must accept JSON mode on the Gemini OpenAI-compatible chat completions endpoint. Verify model availability and costs on your account. See https://ai.google.dev/gemini-api/docs/openai.
 

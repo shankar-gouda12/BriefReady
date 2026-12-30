@@ -99,6 +99,31 @@ test("PDF, TXT, DOCX attachment-only request and page-level citations", async ({
   await expect(p.locator(".results")).toContainText("notes.docx");
   await expect(p.locator(".results")).toContainText("deadline.txt");
 });
+test("Gemini opt-in expires after a quota error", async ({ page: p }) => {
+  await p.getByRole("button", { name: "Local review", exact: true }).click();
+  const consent = p.getByRole("checkbox", { name: /Use Gemini/ });
+  test.skip(await consent.isDisabled(), "Requires a build with Gemini enabled");
+  let calls = 0;
+  await p.route("**/api/review", async (route) => {
+    calls++;
+    await route.fulfill({ status: 429, json: {} });
+  });
+  await expect(consent).not.toBeChecked();
+  await consent.check();
+  await p.getByRole("button", { name: "Done" }).click();
+  await p.locator("#request").fill("Build a bakery website with a menu.");
+  await p.getByText("Analyze request").click();
+  await expect(p.getByText(/review limit was reached/)).toBeVisible();
+  await expect(p.getByText(/Local rules and AI/)).toBeVisible();
+  await p.getByText("Edit request").click();
+  await expect(
+    p.getByRole("button", { name: "Local review", exact: true }),
+  ).toBeVisible();
+  await p.getByText("Analyze request").click();
+  await expect(p.locator(".results")).toContainText("menu");
+  await expect(p.getByText(/review limit was reached/)).toHaveCount(0);
+  expect(calls).toBe(1);
+});
 test("mobile, input errors and unsupported attachments", async ({
   page: p,
 }, info) => {
@@ -109,13 +134,11 @@ test("mobile, input errors and unsupported attachments", async ({
   );
   await p.getByText("Analyze request").click();
   await expect(p.locator(".warning")).toContainText("Paste a request");
-  await p
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "bad.csv",
-      mimeType: "text/csv",
-      buffer: Buffer.from("bad"),
-    });
+  await p.locator("input[type=file]").setInputFiles({
+    name: "bad.csv",
+    mimeType: "text/csv",
+    buffer: Buffer.from("bad"),
+  });
   await expect(p.locator(".warning")).toContainText("Choose a PDF");
   await p.locator("#request").fill("Create a website. No payments.");
   await p.getByText("Analyze request").click();
