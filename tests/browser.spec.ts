@@ -96,7 +96,11 @@ test("PDF, TXT, DOCX attachment-only request and page-level citations", async ({
   await p.getByText("Analyze request").click();
   await p.locator(".results").getByText("menu", { exact: true }).click();
   await expect(p.locator("mark")).toContainText("menu");
-  await expect(p.locator("select option:checked")).toContainText("p. 2");
+  await expect(
+    p
+      .getByRole("combobox", { name: "Source material" })
+      .locator("option:checked"),
+  ).toContainText("p. 2");
   await expect(p.locator(".results")).toContainText("notes.docx");
   await expect(p.locator(".results")).toContainText("deadline.txt");
 });
