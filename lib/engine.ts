@@ -221,7 +221,14 @@ function local(sources: Source[]) {
 export function review(sources: Source[], model?: Claim[]) {
   const rows: Item[] = [];
   const candidates = model?.length ? model : local(sources);
-  for (const c of candidates) {
+  for (const candidate of candidates) {
+    // A named feature alone doesn't establish a page or screen in scope.
+    const c: Claim =
+      model &&
+      candidate.group === "Pages" &&
+      !/\b(?:pages?|screens?|webpages?|homepage)\b/i.test(candidate.quote)
+        ? { ...candidate, group: "Deliverables" }
+        : candidate;
     const text = sources[c.source]?.text;
     const start = text?.indexOf(c.quote) ?? -1;
     if (start < 0 || !c.quote.trim() || !c.value.trim()) continue;

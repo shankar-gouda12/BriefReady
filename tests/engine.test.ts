@@ -50,6 +50,33 @@ describe("Evidence and commitments", () => {
     expect(tasksFor(rows)).toEqual([]);
     expect(questionsFor(rows)[0]).toContain("excluded");
   });
+  it("keeps page scope open when Gemini classifies a feature as a page", () => {
+    const quote = "Include a contact form.";
+    const rows = review(
+      [{ name: "Request", text: "Build a website. " + quote }],
+      [{ source: 0, group: "Pages", quote, value: "contact form" }],
+    );
+    expect(rows).toContainEqual(
+      expect.objectContaining({ group: "Pages", status: "Missing" }),
+    );
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        group: "Deliverables",
+        value: "contact form",
+        status: "Confirmed",
+      }),
+    );
+  });
+  it("preserves explicitly requested pages", () => {
+    const quote = "Include a contact page.";
+    const rows = review(
+      [{ name: "Request", text: quote }],
+      [{ source: 0, group: "Pages", quote, value: "contact page" }],
+    );
+    expect(rows).toContainEqual(
+      expect.objectContaining({ group: "Pages", status: "Confirmed" }),
+    );
+  });
   it("refuses an invented feature inside a real quote", () => {
     const rows = review(
       [{ name: "A", text: "Create a website" }],
